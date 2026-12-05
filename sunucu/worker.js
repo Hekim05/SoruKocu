@@ -8,7 +8,7 @@
      MODEL              (isteğe bağlı) varsayılan: claude-sonnet-5-5
      GUNLUK_SINIR       (isteğe bağlı) varsayılan: 15 soru/gün (ebeveyn ekranından da değiştirilebilir)
 */
-const SURUM = "1.0";
+const SURUM = "1.1";
 const GUVENLIK = `Sen "Soru Koçu" adlı bir eğitim uygulamasının içinde çalışan bir yapay zekâ koçusun. Kullanıcın 13-14 yaşında, LGS'ye hazırlanan 8. sınıf öğrencisi Çınar. Ebeveyni bu uygulamayı onun için kurdu ve tüm kayıtları görebiliyor.
 Kesin kurallar:
 - Yalnızca okul dersleriyle ilgili soru fotoğraflarını çözmeye ve düşünme yolunu öğretmeye yardım edersin. Başka hiçbir konuda sohbet etmezsin, kişisel bilgi istemezsin, öğrenciyle duygusal ya da kişisel ilişki kurmazsın.
@@ -61,15 +61,23 @@ const ayarAl = async env => { try { return JSON.parse(await env.KOC.get("ayar") 
 async function sinirAl(env) { const a = await ayarAl(env); return +a.sinir || +env.GUNLUK_SINIR || 15 }
 async function sayac(env, ekle) { const k = "say:" + bugun(); let n = +(await env.KOC.get(k) || 0); if (ekle) { n++; await env.KOC.put(k, String(n), {expirationTtl: 3 * 86400}) } return n }
 function jsonCikar(t) { t = String(t || ""); const a = t.indexOf("{"), b = t.lastIndexOf("}"); if (a < 0 || b <= a) throw new Error("json yok"); return JSON.parse(t.slice(a, b + 1)) }
+// Yanıt, serbest metin yerine "yanit" aracıyla (sabit veri kalıbı) alınır; böylece JSON her zaman gelir.
+const ARAC = {name: "yanit", description: "Öğrenciye gösterilecek yanıtı istenen JSON yapısında verir.", input_schema: {type: "object", additionalProperties: true}};
 async function claude(env, icerik, maxTok) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {method: "POST",
     headers: {"x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-    body: JSON.stringify({model: env.MODEL || "claude-sonnet-5-5", max_tokens: maxTok || 8000, system: GUVENLIK, messages: [{role: "user", content: icerik}]})});
+    body: JSON.stringify({model: env.MODEL || "claude-sonnet-5-5", max_tokens: maxTok || 8000, system: GUVENLIK,
+      tools: [ARAC], tool_choice: {type: "tool", name: "yanit"},
+      messages: [{role: "user", content: icerik}]})});
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error((j.error && j.error.message) || ("API " + r.status)); e.durum = r.status; throw e }
+  if (!r.ok) { const e = new Error((j.error && j.error.message) || ("API " + r.status)); e.durum = r.status; console.log("API hata", r.status, JSON.stringify(j).slice(0, 500)); throw e }
+  const arac = (j.content || []).find(x => x.type === "tool_use" && x.input);
+  if (arac && typeof arac.input === "object" && Object.keys(arac.input).length) return {veri: arac.input, kullanim: j.usage || null};
   const metin = (j.content || []).filter(x => x.type === "text").map(x => x.text).join("");
-  return {veri: jsonCikar(metin), kullanim: j.usage || null};
+  try { return {veri: jsonCikar(metin), kullanim: j.usage || null} }
+  catch (e) { console.log("Biçim hatası", j.stop_reason, metin.slice(0, 500)); throw new Error("yanıt biçimi (" + (j.stop_reason || "?") + "): " + (metin.slice(0, 90) || "boş")) }
 }
+const ARAC_NOT = "\n\nYanıtını mutlaka yanit aracını çağırarak ver; aracın girdisi yukarıda tarif edilen JSON nesnesinin kendisi olsun.";
 const ozetMeta = q => ({d: q.ders, k: q.konu, t: q.olusturma, b: q.kocV && q.kocV.bitti ? 1 : 0, r: q.ret ? 1 : 0});
 async function kaydet(env, q) { const {foto, ...govde} = q; await env.KOC.put("q:" + q.id, JSON.stringify(govde), {metadata: ozetMeta(q)}); if (foto) await env.KOC.put("f:" + q.id, foto) }
 async function oku(env, id) { const s = await env.KOC.get("q:" + id); return s ? JSON.parse(s) : null }
@@ -94,8 +102,8 @@ export default {
         if (n >= sinir) return hata("sinir", `Bugünkü soru hakkın doldu (${sinir} soru). Yarın yeniden çekebilirsin.`, 429);
         const m = String(b.foto || "").match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
         if (!m || m[2].length > 1400000) return hata("foto", "Fotoğraf okunamadı ya da çok büyük.");
+        const {veri: v, kullanim} = await claude(env, [{type: "image", source: {type: "base64", media_type: m[1], data: m[2]}}, {type: "text", text: kocIstem(String(b.ders || "").slice(0, 30)) + ARAC_NOT}], 12000);
         await sayac(env, true);
-        const {veri: v, kullanim} = await claude(env, [{type: "image", source: {type: "base64", media_type: m[1], data: m[2]}}, {type: "text", text: kocIstem(String(b.ders || "").slice(0, 30))}], 9000);
         const q = {id: uid(), olusturma: new Date().toISOString(), tarih: bugun(), kim: rol, kullanim};
         if (v.yok || !(v.ders || v.ozet)) { q.ret = String(v.neden || "soru_degil").slice(0, 20); await kaydet(env, q); return yanit({ret: q.ret}) }
         Object.assign(q, {ham: v}); q.foto = b.foto; await kaydet(env, q);
@@ -109,7 +117,7 @@ export default {
 Soru (${q.ham.ders} – ${q.ham.konu}): ${q.ham.ozet}
 Adım sorusu: ${a.kendine_sor}
 Önceki açıklama: ${a.cevap}
-Bunu ona çok daha basit anlat: günlük hayattan bir benzetme ya da küçük sayılarla bir örnek kullan, 3-5 kısa cümle, "sen" diye hitap et, 8. sınıf düzeyini aşma. Matematik varsa sembolleri kelimeyle yaz. Yalnızca şu JSON'u döndür: {"aciklama":"..."}`}], 1500);
+Bunu ona çok daha basit anlat: günlük hayattan bir benzetme ya da küçük sayılarla bir örnek kullan, 3-5 kısa cümle, "sen" diye hitap et, 8. sınıf düzeyini aşma. Matematik varsa sembolleri kelimeyle yaz. Yanıt yapısı: {"aciklama":"..."}` + ARAC_NOT}], 1500);
         const t = String(v.aciklama || "").slice(0, 900); if (!t) return hata("bos", "Açıklama hazırlanamadı.", 502);
         q.basit = q.basit || {}; q.basit[+b.adim] = t; await kaydet(env, q); return yanit({aciklama: t});
       }
