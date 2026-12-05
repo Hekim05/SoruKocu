@@ -137,7 +137,7 @@ html{-webkit-text-size-adjust:100%}
 <div class="wrap"><main id="main"></main></div>
 <input type="file" id="kocKamera" accept="image/*" capture="environment" hidden><input type="file" id="kocGaleri" accept="image/*" hidden>
 <div id="toast" role="status" hidden></div>
-<script>window.VARSAYILAN_SUNUCU="";</script>
+<script>window.VARSAYILAN_SUNUCU="https://soru-kocu.sertachekim.workers.dev";</script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -180,7 +180,7 @@ async function kucult(file){const bmp=await createImageBitmap(file);let max=1100
   do{const k=Math.min(1,max/Math.max(bmp.width,bmp.height)),cv=document.createElement("canvas");cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);
     cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);url=cv.toDataURL("image/jpeg",.68);max*=.8}while(url.length>190000&&max>280);return url}
 /* ---------- Soru Koçu PWA ---------- */
-const APP_VERSION='2026.12.04-1';
+const APP_VERSION='2026.12.05-1';
 const SQ_DERS=["Matematik","Fen Bilimleri","Türkçe","İnkılap Tarihi","Din Kültürü","İngilizce"];
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const S={sorular:new Map(ls.get("sorular",[]).map(q=>[q.id,q])),kod:ls.get("kod",""),rol:ls.get("rol",""),sunucu:ls.get("sunucu",window.VARSAYILAN_SUNUCU||""),kocSes:ls.get("kocSes",true),

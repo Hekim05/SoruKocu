@@ -1,4 +1,4 @@
-const VERSION = '2026.12.04-1';
+const VERSION = '2026.12.05-1';
 const CACHE = 'app-' + VERSION;
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const CDN = ['https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js'];
