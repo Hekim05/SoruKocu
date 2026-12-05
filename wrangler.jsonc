@@ -1,0 +1,13 @@
+// Soru Koçu sunucusu — Cloudflare Workers Builds bu dosyayla depodan yayın yapar.
+// Gizli değerler (ANTHROPIC_API_KEY, COCUK_KODU, EBEVEYN_KODU) Cloudflare panelinde durur; burada yoktur.
+{
+  "name": "soru-kocu",
+  "main": "sunucu/worker.js",
+  "compatibility_date": "2026-12-05",
+  "workers_dev": true,
+  "kv_namespaces": [
+    { "binding": "KOC", "id": "e840672f3cc740878b4afe8879698498" }
+  ],
+  "observability": { "enabled": true },
+  "keep_vars": true
+}
