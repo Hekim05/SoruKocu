@@ -8,7 +8,7 @@
      MODEL              (isteğe bağlı) varsayılan: claude-sonnet-5-5
      GUNLUK_SINIR       (isteğe bağlı) varsayılan: 15 soru/gün (ebeveyn ekranından da değiştirilebilir)
 */
-const SURUM = "1.1";
+const SURUM = "1.2";
 const GUVENLIK = `Sen "Soru Koçu" adlı bir eğitim uygulamasının içinde çalışan bir yapay zekâ koçusun. Kullanıcın 13-14 yaşında, LGS'ye hazırlanan 8. sınıf öğrencisi Çınar. Ebeveyni bu uygulamayı onun için kurdu ve tüm kayıtları görebiliyor.
 Kesin kurallar:
 - Yalnızca okul dersleriyle ilgili soru fotoğraflarını çözmeye ve düşünme yolunu öğretmeye yardım edersin. Başka hiçbir konuda sohbet etmezsin, kişisel bilgi istemezsin, öğrenciyle duygusal ya da kişisel ilişki kurmazsın.
@@ -67,7 +67,7 @@ async function claude(env, icerik, maxTok) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {method: "POST",
     headers: {"x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"},
     body: JSON.stringify({model: env.MODEL || "claude-sonnet-5-5", max_tokens: maxTok || 8000, system: GUVENLIK,
-      tools: [ARAC], tool_choice: {type: "tool", name: "yanit"},
+      tools: [ARAC], tool_choice: {type: "auto"},
       messages: [{role: "user", content: icerik}]})});
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error((j.error && j.error.message) || ("API " + r.status)); e.durum = r.status; console.log("API hata", r.status, JSON.stringify(j).slice(0, 500)); throw e }
@@ -102,7 +102,7 @@ export default {
         if (n >= sinir) return hata("sinir", `Bugünkü soru hakkın doldu (${sinir} soru). Yarın yeniden çekebilirsin.`, 429);
         const m = String(b.foto || "").match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
         if (!m || m[2].length > 1400000) return hata("foto", "Fotoğraf okunamadı ya da çok büyük.");
-        const {veri: v, kullanim} = await claude(env, [{type: "image", source: {type: "base64", media_type: m[1], data: m[2]}}, {type: "text", text: kocIstem(String(b.ders || "").slice(0, 30)) + ARAC_NOT}], 12000);
+        const {veri: v, kullanim} = await claude(env, [{type: "image", source: {type: "base64", media_type: m[1], data: m[2]}}, {type: "text", text: kocIstem(String(b.ders || "").slice(0, 30)) + ARAC_NOT}], 20000);
         await sayac(env, true);
         const q = {id: uid(), olusturma: new Date().toISOString(), tarih: bugun(), kim: rol, kullanim};
         if (v.yok || !(v.ders || v.ozet)) { q.ret = String(v.neden || "soru_degil").slice(0, 20); await kaydet(env, q); return yanit({ret: q.ret}) }
@@ -117,7 +117,7 @@ export default {
 Soru (${q.ham.ders} – ${q.ham.konu}): ${q.ham.ozet}
 Adım sorusu: ${a.kendine_sor}
 Önceki açıklama: ${a.cevap}
-Bunu ona çok daha basit anlat: günlük hayattan bir benzetme ya da küçük sayılarla bir örnek kullan, 3-5 kısa cümle, "sen" diye hitap et, 8. sınıf düzeyini aşma. Matematik varsa sembolleri kelimeyle yaz. Yanıt yapısı: {"aciklama":"..."}` + ARAC_NOT}], 1500);
+Bunu ona çok daha basit anlat: günlük hayattan bir benzetme ya da küçük sayılarla bir örnek kullan, 3-5 kısa cümle, "sen" diye hitap et, 8. sınıf düzeyini aşma. Matematik varsa sembolleri kelimeyle yaz. Yanıt yapısı: {"aciklama":"..."}` + ARAC_NOT}], 6000);
         const t = String(v.aciklama || "").slice(0, 900); if (!t) return hata("bos", "Açıklama hazırlanamadı.", 502);
         q.basit = q.basit || {}; q.basit[+b.adim] = t; await kaydet(env, q); return yanit({aciklama: t});
       }
