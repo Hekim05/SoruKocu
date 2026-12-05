@@ -1,0 +1,16 @@
+{
+  "name": "Soru Koçu",
+  "short_name": "Soru Koçu",
+  "description": "Takıldığın soruda nasıl düşüneceğini öğreten LGS soru koçu",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "tr",
+  "background_color": "#121c2e",
+  "theme_color": "#121c2e",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
